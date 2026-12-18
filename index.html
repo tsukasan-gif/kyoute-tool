@@ -92,6 +92,38 @@
     button.ok { background: var(--ok); }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-block { width: 100%; margin-top: 8px; }
+    .link-btn {
+      display: inline-block;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .link-btn:hover { background: #dbeafe; }
+    .info-box {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      margin-top: 10px;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .info-box .info-row { margin-bottom: 3px; }
+    .info-box .info-row:last-child { margin-bottom: 0; }
+    .info-box .info-label { color: var(--muted); font-weight: 600; }
+    .weight-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 10px;
+      margin-top: 8px;
+    }
+    .weight-item label { margin: 0 0 3px; font-size: 12px; color: var(--text); font-weight: 600; }
+    .weight-item input { padding: 7px 8px; font-size: 14px; }
     .tab-bar {
       position: fixed;
       bottom: 0;
@@ -165,7 +197,7 @@
       <div class="card">
         <div class="grid2">
           <div class="stat">
-            <div class="label">平均得点率</div>
+            <div class="label">加重平均得点率</div>
             <div class="val" id="statAvgPct">--%</div>
           </div>
           <div class="stat">
@@ -188,7 +220,7 @@
         <h2>教科別サマリー</h2>
         <table id="subjectSummaryTable">
           <thead>
-            <tr><th>教科</th><th>回数</th><th>平均</th><th>最新</th></tr>
+            <tr><th>教科</th><th>配点</th><th>回数</th><th>平均</th><th>最新</th></tr>
           </thead>
           <tbody></tbody>
         </table>
@@ -261,11 +293,25 @@
         <select id="selFac" onchange="updateTargetSelects('fac')"></select>
         <label>学科・専攻・日程</label>
         <select id="selDept" onchange="saveSelectedTarget()"></select>
-        <div class="muted" id="targetLineInfo" style="margin-top:8px;"></div>
+
+        <div class="info-box" id="targetLineInfo">志望校を選択すると詳細が表示されます。</div>
+        <div class="row" id="externalSearchLinks" style="margin-top:8px;"></div>
       </div>
 
       <div class="card">
-        <h2>2. 暗号化バックアップ＆復元（AES-GCM）</h2>
+        <h2>2. 11科目の傾斜配点（手動入力）</h2>
+        <p class="muted">志望校の配点に合わせて数値を入力してください。使わない科目は 0 にすると計算から除外されます。入力内容は自動保存されます。</p>
+        <div class="row" style="margin-bottom:8px;">
+          <button type="button" class="mini-btn" onclick="applyWeightPreset('sci')">理系標準（1000点）</button>
+          <button type="button" class="mini-btn" onclick="applyWeightPreset('hum')">文系標準（1000点）</button>
+          <button type="button" class="mini-btn" onclick="applyWeightPreset('zero')">すべて0</button>
+        </div>
+        <div class="weight-grid" id="weightGrid"></div>
+        <div class="muted" id="weightTotalInfo" style="margin-top:8px; font-weight:600;"></div>
+      </div>
+
+      <div class="card">
+        <h2>3. 暗号化バックアップ＆復元（AES-GCM）</h2>
         <p class="muted">PC⇄スマホ移行用。端末内で暗号化されるため、第三者に点数は読めません。復号キーは必ず控えてください。</p>
         <label>復号キー（自動生成／変更可）</label>
         <div class="key-box" id="recoveryKeyBox"></div>
@@ -285,7 +331,7 @@
       </div>
 
       <div class="card">
-        <h2>3. 統合マスタ（CSV）の上書き読み込み（任意）</h2>
+        <h2>4. 統合マスタ（CSV）の上書き読み込み（任意）</h2>
         <p class="muted">通常は同梱の masterData.js が自動で読み込まれます。新しいCSVを手動で差し替えたい場合だけ使ってください。</p>
         <input type="file" id="csvFile" accept=".csv,text/csv" onchange="importMasterCSV(event)">
         <div class="msg" id="csvMsg"></div>
@@ -312,6 +358,20 @@
       '英語R', '英語L', '数学IA', '数学IIBC', '国語', '情報I',
       '地歴公民①', '地歴公民②', '理科①', '理科②', '理科基礎'
     ];
+    const WEIGHT_PRESETS = {
+      sci: {
+        '英語R': 100, '英語L': 100, '数学IA': 100, '数学IIBC': 100, '国語': 200, '情報I': 100,
+        '地歴公民①': 100, '地歴公民②': 0, '理科①': 100, '理科②': 100, '理科基礎': 0
+      },
+      hum: {
+        '英語R': 100, '英語L': 100, '数学IA': 100, '数学IIBC': 100, '国語': 200, '情報I': 100,
+        '地歴公民①': 100, '地歴公民②': 100, '理科①': 0, '理科②': 0, '理科基礎': 100
+      },
+      zero: {
+        '英語R': 0, '英語L': 0, '数学IA': 0, '数学IIBC': 0, '国語': 0, '情報I': 0,
+        '地歴公民①': 0, '地歴公民②': 0, '理科①': 0, '理科②': 0, '理科基礎': 0
+      }
+    };
     const MAX_SESSIONS = 50;
     const STORAGE_KEY = 'kyote_app_data_v1';
     const MASTER_KEY = 'kyote_app_master_v1';
@@ -320,12 +380,25 @@
     let appData = loadAppData();
     let masterRows = loadMasterData();
 
+    function normalizeWeights(w) {
+      const base = { ...WEIGHT_PRESETS.sci };
+      if (w && typeof w === 'object') {
+        SUBJECTS.forEach(s => {
+          const val = Number(w[s]);
+          base[s] = Number.isFinite(val) && val >= 0 ? val : 0;
+        });
+      }
+      return base;
+    }
+
     function loadAppData() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (typeof parsed.showJudge !== 'boolean') parsed.showJudge = true;
+          parsed.weights = normalizeWeights(parsed.weights);
+          if (!parsed.logs || typeof parsed.logs !== 'object') parsed.logs = {};
           return parsed;
         }
       } catch (e) {}
@@ -333,6 +406,7 @@
         recoveryKey: generateKey(),
         target: null,
         showJudge: true,
+        weights: { ...WEIGHT_PRESETS.sci },
         logs: {}
       };
     }
@@ -344,7 +418,8 @@
     function normalizeMasterArray(arr) {
       return arr.map(r => {
         if (Array.isArray(r)) {
-          // [0:区分, 1:都道府県, 2:大学名, 3:学部, 4:学科・専攻・区分, 5:日程, 6:A, 7:B, 8:C, 9:D, 10:共テ満点]
+          // [0:区分, 1:都道府県, 2:大学名, 3:学部, 4:学科・専攻・区分, 5:日程,
+          //  6:A, 7:B, 8:C, 9:D, 10:共テ満点, 11:1段階ライン, 12:予想共テ得点率, 13:共テ科目]
           const deptStr = (r[4] || '') + (r[5] ? ` (${r[5]})` : '');
           return {
             type: r[0] || '',
@@ -356,7 +431,10 @@
             b: Number(r[7]) || 0,
             c: Number(r[8]) || 0,
             d: Number(r[9]) || 0,
-            max: Number(r[10]) || 1000
+            max: Number(r[10]) || 1000,
+            stage1: r[11] ? String(r[11]).trim() : '',
+            estRate: Number(r[12]) || 0,
+            subjectsText: r[13] ? String(r[13]).trim() : ''
           };
         }
         return r;
@@ -396,6 +474,12 @@
       return s;
     }
 
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[c]);
+    }
+
     function switchTab(name, btn) {
       document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -424,7 +508,7 @@
       const div = document.createElement('div');
       div.className = 'q-row';
       div.innerHTML = `
-        <span>${label || '第' + idx + '問'}</span>
+        <span>${escapeHtml(label || '第' + idx + '問')}</span>
         <input type="number" min="0" step="1" class="q-score" placeholder="得点" value="${score}">
         <input type="number" min="1" step="1" class="q-max" placeholder="満点" value="${max}">
       `;
@@ -496,20 +580,40 @@
       return { count: pcts.length, avg, latest: pcts[pcts.length - 1] };
     }
 
+    function getTotalWeight() {
+      const w = normalizeWeights(appData.weights);
+      return SUBJECTS.reduce((sum, s) => sum + (Number(w[s]) || 0), 0);
+    }
+
     function renderHome() {
       const tbody = document.querySelector('#subjectSummaryTable tbody');
       tbody.innerHTML = '';
       const values = [];
+      const wMap = normalizeWeights(appData.weights);
+
       let validCount = 0;
       let sumAvg = 0;
+      let weightedScore = 0;
+      let weightedMax = 0;
+      let usedWeightedCount = 0;
 
       SUBJECTS.forEach(s => {
         const st = calcSubjectStats(s);
+        const weight = Number(wMap[s]) || 0;
         values.push(st.avg !== null ? st.avg : 0);
-        if (st.avg !== null) { sumAvg += st.avg; validCount++; }
+        if (st.avg !== null) {
+          sumAvg += st.avg;
+          validCount++;
+          if (weight > 0) {
+            weightedScore += (st.avg / 100) * weight;
+            weightedMax += weight;
+            usedWeightedCount++;
+          }
+        }
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${s}</td>
+          <td>${weight}点</td>
           <td>${st.count}回</td>
           <td>${st.avg !== null ? st.avg.toFixed(1) + '%' : '--'}</td>
           <td>${st.latest !== null ? st.latest.toFixed(1) + '%' : '--'}</td>
@@ -517,7 +621,10 @@
         tbody.appendChild(tr);
       });
 
-      const overallAvg = validCount ? (sumAvg / validCount) : null;
+      const overallAvg = weightedMax > 0
+        ? (weightedScore / weightedMax) * 100
+        : (validCount ? (sumAvg / validCount) : null);
+
       document.getElementById('statAvgPct').textContent = overallAvg !== null ? overallAvg.toFixed(1) + '%' : '--%';
 
       const showJudge = appData.showJudge !== false;
@@ -528,8 +635,14 @@
         toggleBtn.setAttribute('aria-pressed', showJudge ? 'false' : 'true');
       }
 
+      const totalW = getTotalWeight();
       let judge = '--';
-      let detail = validCount ? `${validCount}教科の入力データから集計中。` : '演習データを入力すると集計されます。';
+      let detail = validCount
+        ? (weightedMax > 0
+            ? `配点設定のある${usedWeightedCount}教科（${weightedMax}点分／傾斜合計${totalW}点）から集計中。`
+            : `${validCount}教科の単純平均から集計中（傾斜配点が0点の教科のみ）。`)
+        : '演習データを入力すると集計されます。';
+
       const t = appData.target;
       document.getElementById('headerTarget').textContent = t
         ? `志望校：${t.univ} ${t.fac} ${t.dept}`
@@ -550,7 +663,11 @@
           else if (t.c && est >= t.c) judge = 'C';
           else if (t.d && est >= t.d) judge = 'D';
           else judge = 'E';
-          detail = `換算目安 ${est.toFixed(0)} / ${t.max}点（A:${t.a || '-'} B:${t.b || '-'} C:${t.c || '-'} D:${t.d || '-'}）`;
+          const extras = [];
+          if (t.estRate) extras.push(`予想得点率:${t.estRate}%`);
+          if (t.stage1) extras.push(`1段階:${t.stage1}`);
+          const extraStr = extras.length ? ` ／ ${extras.join(' ')}` : '';
+          detail = `換算目安 ${est.toFixed(0)} / ${t.max}点（A:${t.a || '-'} B:${t.b || '-'} C:${t.c || '-'} D:${t.d || '-'}${extraStr}）`;
         }
       }
       judgeEl.textContent = judge;
@@ -644,13 +761,56 @@
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td><span class="badge">${i + 1}</span></td>
-          <td>${item.subj}</td>
-          <td>${item.label}</td>
+          <td>${escapeHtml(item.subj)}</td>
+          <td>${escapeHtml(item.label)}</td>
           <td>${item.count}回</td>
           <td>${item.avg.toFixed(1)}%</td>
         `;
         tbody.appendChild(tr);
       });
+    }
+
+    // 11科目の傾斜配点UI
+    function renderWeightsForm() {
+      const grid = document.getElementById('weightGrid');
+      const wMap = normalizeWeights(appData.weights);
+      grid.innerHTML = SUBJECTS.map((s, idx) => `
+        <div class="weight-item">
+          <label for="w_${idx}">${s}</label>
+          <input type="number" id="w_${idx}" min="0" step="1" value="${wMap[s]}" oninput="updateWeight(${idx}, this.value)">
+        </div>
+      `).join('');
+      updateWeightTotalInfo();
+    }
+
+    function updateWeight(idx, val) {
+      const subj = SUBJECTS[idx];
+      const num = Number(val);
+      if (!appData.weights) appData.weights = { ...WEIGHT_PRESETS.sci };
+      appData.weights[subj] = Number.isFinite(num) && num >= 0 ? num : 0;
+      saveAppData();
+      updateWeightTotalInfo();
+    }
+
+    function applyWeightPreset(presetKey) {
+      const preset = WEIGHT_PRESETS[presetKey];
+      if (!preset) return;
+      appData.weights = { ...preset };
+      saveAppData();
+      renderWeightsForm();
+    }
+
+    function updateWeightTotalInfo() {
+      const total = getTotalWeight();
+      const targetMax = appData.target && appData.target.max ? appData.target.max : 0;
+      const el = document.getElementById('weightTotalInfo');
+      if (targetMax > 0) {
+        el.textContent = total === targetMax
+          ? `傾斜配点合計：${total}点（志望校の共テ満点と一致）`
+          : `傾斜配点合計：${total}点（志望校の共テ満点：${targetMax}点）`;
+      } else {
+        el.textContent = `傾斜配点合計：${total}点`;
+      }
     }
 
     // 統合マスタCSV手動読み込み（任意）
@@ -690,6 +850,9 @@
         const iC = idx('C基準') !== -1 ? idx('C基準') : idx('C');
         const iD = idx('D基準') !== -1 ? idx('D基準') : idx('D');
         const iMax = idx('共テ満点');
+        const iStage1 = idx('1段階ライン');
+        const iEstRate = idx('予想共テ得点率');
+        const iSubj = idx('共テ科目');
 
         if (iUniv === -1) {
           showMsg('csvMsg', '「大学名」列が見つかりません。統合マスタのCSVか確認してください。', false);
@@ -711,7 +874,10 @@
             iB !== -1 ? Number(cols[iB]) || 0 : 0,
             iC !== -1 ? Number(cols[iC]) || 0 : 0,
             iD !== -1 ? Number(cols[iD]) || 0 : 0,
-            iMax !== -1 ? Number(cols[iMax]) || 1000 : 1000
+            iMax !== -1 ? Number(cols[iMax]) || 1000 : 1000,
+            iStage1 !== -1 ? (cols[iStage1] || '').trim() : '',
+            iEstRate !== -1 ? Number(cols[iEstRate]) || 0 : 0,
+            iSubj !== -1 ? (cols[iSubj] || '').trim() : ''
           ]);
         }
         try {
@@ -740,11 +906,12 @@
 
       const tSel = document.getElementById('selType');
       const types = ['すべて', ...new Set(masterRows.map(r => r.type).filter(Boolean))];
-      tSel.innerHTML = types.map(t => `<option value="${t}">${t}</option>`).join('');
+      tSel.innerHTML = types.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
       if (appData.target && appData.target.type && types.includes(appData.target.type)) {
         tSel.value = appData.target.type;
       }
       updateTargetSelects('type', true);
+      renderWeightsForm();
     }
 
     function updateTargetSelects(level, isInit = false) {
@@ -754,7 +921,7 @@
       const pSel = document.getElementById('selPref');
       if (level === 'type') {
         const prefs = ['すべて', ...new Set(byType.map(r => r.pref).filter(Boolean))];
-        pSel.innerHTML = prefs.map(p => `<option value="${p}">${p}</option>`).join('');
+        pSel.innerHTML = prefs.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
         if (isInit && appData.target && appData.target.pref && prefs.includes(appData.target.pref)) {
           pSel.value = appData.target.pref;
         }
@@ -766,7 +933,7 @@
       if (level === 'type' || level === 'pref') {
         const univs = [...new Set(byPref.map(r => r.univ))];
         uSel.innerHTML = univs.length
-          ? univs.map(u => `<option value="${u}">${u}</option>`).join('')
+          ? univs.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('')
           : '<option value="">（該当なし）</option>';
         if (isInit && appData.target && univs.includes(appData.target.univ)) {
           uSel.value = appData.target.univ;
@@ -778,7 +945,7 @@
       const fSel = document.getElementById('selFac');
       if (level === 'type' || level === 'pref' || level === 'univ') {
         const facs = [...new Set(byUniv.map(r => r.fac))];
-        fSel.innerHTML = facs.map(f => `<option value="${f}">${f || '（学部なし）'}</option>`).join('');
+        fSel.innerHTML = facs.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f || '（学部なし）')}</option>`).join('');
         if (isInit && appData.target && appData.target.univ === univVal && facs.includes(appData.target.fac)) {
           fSel.value = appData.target.fac;
         }
@@ -787,7 +954,7 @@
       const depts = byUniv.filter(r => r.fac === facVal);
 
       const dSel = document.getElementById('selDept');
-      dSel.innerHTML = depts.map((d, idx) => `<option value="${idx}">${d.dept}</option>`).join('');
+      dSel.innerHTML = depts.map((d, idx) => `<option value="${idx}">${escapeHtml(d.dept)}</option>`).join('');
       if (isInit && appData.target && appData.target.univ === univVal && appData.target.fac === facVal) {
         const matchIdx = depts.findIndex(d => d.dept === appData.target.dept);
         if (matchIdx >= 0) dSel.value = String(matchIdx);
@@ -815,8 +982,29 @@
       if (!chosen) return;
       appData.target = chosen;
       saveAppData();
-      document.getElementById('targetLineInfo').textContent =
-        `共テ満点:${chosen.max} / A:${chosen.a || '-'} B:${chosen.b || '-'} C:${chosen.c || '-'} D:${chosen.d || '-'}`;
+
+      const infoRows = [
+        `<div class="info-row"><span class="info-label">共テ満点・基準点：</span>${chosen.max}点 ／ A:${chosen.a || '-'} B:${chosen.b || '-'} C:${chosen.c || '-'} D:${chosen.d || '-'}</div>`
+      ];
+      if (chosen.estRate) {
+        infoRows.push(`<div class="info-row"><span class="info-label">予想共テ得点率：</span>${chosen.estRate}%</div>`);
+      }
+      if (chosen.stage1) {
+        infoRows.push(`<div class="info-row"><span class="info-label">1段階ライン：</span>${escapeHtml(chosen.stage1)}</div>`);
+      }
+      if (chosen.subjectsText) {
+        infoRows.push(`<div class="info-row"><span class="info-label">共テ科目：</span>${escapeHtml(chosen.subjectsText)}</div>`);
+      }
+      document.getElementById('targetLineInfo').innerHTML = infoRows.join('');
+
+      const qBase = `${chosen.univ} ${chosen.fac} 共通テスト 配点`;
+      const qPass = encodeURIComponent(`パスナビ ${qBase}`);
+      const qGoogle = encodeURIComponent(qBase);
+      document.getElementById('externalSearchLinks').innerHTML = `
+        <a class="link-btn" href="https://www.google.com/search?q=${qPass}" target="_blank" rel="noopener noreferrer">パスナビで配点を検索 ↗</a>
+        <a class="link-btn" href="https://www.google.com/search?q=${qGoogle}" target="_blank" rel="noopener noreferrer">配点をGoogle検索 ↗</a>
+      `;
+      updateWeightTotalInfo();
     }
 
     function copyRecoveryKey() {
@@ -888,6 +1076,8 @@
         );
         appData = JSON.parse(new TextDecoder().decode(plainBuf));
         if (typeof appData.showJudge !== 'boolean') appData.showJudge = true;
+        appData.weights = normalizeWeights(appData.weights);
+        if (!appData.logs || typeof appData.logs !== 'object') appData.logs = {};
         saveAppData();
         renderHome();
         renderSettings();
