@@ -299,7 +299,7 @@
       </div>
 
       <div class="card">
-        <h2>2. 11科目の傾斜配点（手動入力）</h2>
+        <h2>2. 12科目の傾斜配点（手動入力）</h2>
         <p class="muted">志望校の配点に合わせて数値を入力してください。使わない科目は 0 にすると計算から除外されます。入力内容は自動保存されます。</p>
         <div class="row" style="margin-bottom:8px;">
           <button type="button" class="mini-btn" onclick="applyWeightPreset('sci')">理系標準（1000点）</button>
@@ -356,20 +356,20 @@
   <script>
     const SUBJECTS = [
       '英語R', '英語L', '数学IA', '数学IIBC', '国語', '情報I',
-      '地歴公民①', '地歴公民②', '理科①', '理科②', '理科基礎'
+      '地歴公民①', '地歴公民②', '理科①', '理科②', '理科基礎①', '理科基礎②'
     ];
     const WEIGHT_PRESETS = {
       sci: {
         '英語R': 100, '英語L': 100, '数学IA': 100, '数学IIBC': 100, '国語': 200, '情報I': 100,
-        '地歴公民①': 100, '地歴公民②': 0, '理科①': 100, '理科②': 100, '理科基礎': 0
+        '地歴公民①': 100, '地歴公民②': 0, '理科①': 100, '理科②': 100, '理科基礎①': 0, '理科基礎②': 0
       },
       hum: {
         '英語R': 100, '英語L': 100, '数学IA': 100, '数学IIBC': 100, '国語': 200, '情報I': 100,
-        '地歴公民①': 100, '地歴公民②': 100, '理科①': 0, '理科②': 0, '理科基礎': 100
+        '地歴公民①': 100, '地歴公民②': 100, '理科①': 0, '理科②': 0, '理科基礎①': 50, '理科基礎②': 50
       },
       zero: {
         '英語R': 0, '英語L': 0, '数学IA': 0, '数学IIBC': 0, '国語': 0, '情報I': 0,
-        '地歴公民①': 0, '地歴公民②': 0, '理科①': 0, '理科②': 0, '理科基礎': 0
+        '地歴公民①': 0, '地歴公民②': 0, '理科①': 0, '理科②': 0, '理科基礎①': 0, '理科基礎②': 0
       }
     };
     const MAX_SESSIONS = 50;
@@ -383,12 +383,27 @@
     function normalizeWeights(w) {
       const base = { ...WEIGHT_PRESETS.sci };
       if (w && typeof w === 'object') {
+        const hasSplit = ('理科基礎①' in w) || ('理科基礎②' in w);
+        const legacyBasic = Number(w['理科基礎']);
         SUBJECTS.forEach(s => {
           const val = Number(w[s]);
           base[s] = Number.isFinite(val) && val >= 0 ? val : 0;
         });
+        if (!hasSplit && Number.isFinite(legacyBasic) && legacyBasic > 0) {
+          base['理科基礎①'] = legacyBasic / 2;
+          base['理科基礎②'] = legacyBasic / 2;
+        }
       }
       return base;
+    }
+
+    function migrateLegacyLogs(logs) {
+      if (!logs || typeof logs !== 'object') return {};
+      if (logs['理科基礎'] && !logs['理科基礎①']) {
+        logs['理科基礎①'] = logs['理科基礎'];
+        delete logs['理科基礎'];
+      }
+      return logs;
     }
 
     function loadAppData() {
@@ -398,7 +413,7 @@
           const parsed = JSON.parse(raw);
           if (typeof parsed.showJudge !== 'boolean') parsed.showJudge = true;
           parsed.weights = normalizeWeights(parsed.weights);
-          if (!parsed.logs || typeof parsed.logs !== 'object') parsed.logs = {};
+          parsed.logs = migrateLegacyLogs(parsed.logs);
           return parsed;
         }
       } catch (e) {}
@@ -770,7 +785,7 @@
       });
     }
 
-    // 11科目の傾斜配点UI
+    // 12科目の傾斜配点UI
     function renderWeightsForm() {
       const grid = document.getElementById('weightGrid');
       const wMap = normalizeWeights(appData.weights);
@@ -1077,7 +1092,7 @@
         appData = JSON.parse(new TextDecoder().decode(plainBuf));
         if (typeof appData.showJudge !== 'boolean') appData.showJudge = true;
         appData.weights = normalizeWeights(appData.weights);
-        if (!appData.logs || typeof appData.logs !== 'object') appData.logs = {};
+        appData.logs = migrateLegacyLogs(appData.logs);
         saveAppData();
         renderHome();
         renderSettings();
