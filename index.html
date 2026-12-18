@@ -372,6 +372,12 @@
         '地歴公民①': 0, '地歴公民②': 0, '理科①': 0, '理科②': 0, '理科基礎①': 0, '理科基礎②': 0
       }
     };
+    const DEFAULT_Q_COUNTS = {
+      '英語R': 8,
+      '英語L': 6,
+      '数学IA': 4,
+      '数学IIBC': 7
+    };
     const MAX_SESSIONS = 50;
     const STORAGE_KEY = 'kyote_app_data_v1';
     const MASTER_KEY = 'kyote_app_master_v1';
@@ -540,7 +546,8 @@
       if (rec && rec.qs && rec.qs.length) {
         rec.qs.forEach(q => addQuestionRow(q.label, q.score, q.max));
       } else {
-        for (let i = 1; i <= 5; i++) addQuestionRow('第' + i + '問', '', '');
+        const defaultCount = DEFAULT_Q_COUNTS[subj] || 5;
+        for (let i = 1; i <= defaultCount; i++) addQuestionRow('第' + i + '問', '', '');
       }
       document.getElementById('inputMsg').textContent = '';
     }
