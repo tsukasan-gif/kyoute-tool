@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>共通テスト 管理ツール</title>
+  <style>
+    :root {
+      --primary: #1a73e8;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --danger: #dc2626;
+      --ok: #059669;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 72px;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    header .sub { font-size: 12px; opacity: 0.9; margin-top: 2px; }
+    main { max-width: 720px; margin: 0 auto; padding: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .card h2 { margin: 0 0 10px; font-size: 15px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat .label { font-size: 11px; color: var(--muted); }
+    .stat .val { font-size: 20px; font-weight: 700; margin-top: 2px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+    select, input[type="number"], input[type="text"], textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 15px;
+      background: #fff;
+    }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: #e5e7eb; color: var(--text); }
+    button.danger { background: var(--danger); }
+    button.ok { background: var(--ok); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-block { width: 100%; margin-top: 8px; }
+    .tab-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 20;
+    }
+    .tab-btn {
+      background: none;
+      color: var(--muted);
+      border: none;
+      border-radius: 0;
+      padding: 10px 4px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .tab-btn.active { color: var(--primary); border-top: 2px solid var(--primary); }
+    .page { display: none; }
+    .page.active { display: block; }
+    .q-row {
+      display: grid;
+      grid-template-columns: 70px 1fr 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .q-row span { font-size: 13px; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 7px 4px; text-align: left; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #e0e7ff;
+      color: #3730a3;
+    }
+    .msg { font-size: 12px; margin-top: 6px; }
+    .msg.ok { color: var(--ok); }
+    .msg.err { color: var(--danger); }
+    .muted { font-size: 12px; color: var(--muted); }
+    canvas { width: 100%; max-width: 360px; height: auto; display: block; margin: 0 auto; }
+    .key-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #f3f4f6;
+      border: 1px dashed #9ca3af;
+      padding: 10px;
+      border-radius: 8px;
+      text-align: center;
+      font-size: 15px;
+      letter-spacing: 0.05em;
+      user-select: all;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>共通テスト 管理ツール</h1>
+    <div class="sub" id="headerTarget">志望校：未設定（設定タブから選択）</div>
+  </header>
+
+  <main>
+    <!-- ホーム -->
+    <section id="page-home" class="page active">
+      <div class="card">
+        <div class="grid2">
+          <div class="stat">
+            <div class="label">平均得点率</div>
+            <div class="val" id="statAvgPct">--%</div>
+          </div>
+          <div class="stat">
+            <div class="label">志望校判定</div>
+            <div class="val" id="statJudge">--</div>
+          </div>
+        </div>
+        <div class="muted" id="statDetail" style="margin-top:8px;">演習データを入力すると集計されます。</div>
+      </div>
+
+      <div class="card">
+        <h2>教科別レーダーチャート（平均得点率）</h2>
+        <canvas id="radarCanvas" width="360" height="320"></canvas>
+      </div>
+
+      <div class="card">
+        <h2>教科別サマリー</h2>
+        <table id="subjectSummaryTable">
+          <thead>
+            <tr><th>教科</th><th>回数</th><th>平均</th><th>最新</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 入力 -->
+    <section id="page-input" class="page">
+      <div class="card">
+        <h2>演習ログ入力（最大50回／教科）</h2>
+        <div class="grid2">
+          <div>
+            <label>教科</label>
+            <select id="inSubject" onchange="loadSessionForm()"></select>
+          </div>
+          <div>
+            <label>演習回（1〜50）</label>
+            <select id="inSession" onchange="loadSessionForm()"></select>
+          </div>
+        </div>
+        <label>演習メモ（年度・問題集名など／任意）</label>
+        <input type="text" id="inMemo" placeholder="例：2025本試、パックV第1回">
+
+        <div style="margin-top:12px;">
+          <div class="q-row" style="color:var(--muted); font-size:12px;">
+            <span>大問</span><span>得点</span><span>満点</span>
+          </div>
+          <div id="questionsContainer"></div>
+          <button type="button" class="secondary" onclick="addQuestionRow()">＋ 大問を追加</button>
+        </div>
+
+        <button class="btn-block" onclick="saveSession()">この演習回を保存</button>
+        <button class="btn-block secondary" onclick="clearSession()">この回の入力を消去</button>
+        <div class="msg" id="inputMsg"></div>
+      </div>
+    </section>
+
+    <!-- 復習TOP10 -->
+    <section id="page-review" class="page">
+      <div class="card">
+        <h2>強化優先事項 TOP10（低正答率順）</h2>
+        <table id="top10Table">
+          <thead>
+            <tr><th>順位</th><th>教科</th><th>大問</th><th>回数</th><th>平均</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="muted" id="top10Empty" style="margin-top:8px;">データがありません。</div>
+      </div>
+    </section>
+
+    <!-- 設定 -->
+    <section id="page-settings" class="page">
+      <div class="card">
+        <h2>1. 統合マスタ（CSV）の読み込み</h2>
+        <p class="muted">スプレッドシートの「統合マスタ」を「ファイル ＞ ダウンロード ＞ .csv」で保存して読み込めます。</p>
+        <input type="file" id="csvFile" accept=".csv,text/csv" onchange="importMasterCSV(event)">
+        <div class="msg" id="csvMsg"></div>
+      </div>
+
+      <div class="card">
+        <h2>2. 志望校の設定</h2>
+        <label>大学名</label>
+        <select id="selUniv" onchange="updateTargetSelects('univ')"></select>
+        <label>学部</label>
+        <select id="selFac" onchange="updateTargetSelects('fac')"></select>
+        <label>学科・専攻・日程</label>
+        <select id="selDept" onchange="saveSelectedTarget()"></select>
+        <div class="muted" id="targetLineInfo" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>3. 暗号化バックアップ＆復元（AES-GCM）</h2>
+        <p class="muted">PC⇄スマホ移行用。端末内で暗号化されるため、第三者に点数は読めません。復号キーは必ず控えてください。</p>
+        <label>復号キー（自動生成／変更可）</label>
+        <div class="key-box" id="recoveryKeyBox"></div>
+        <div class="row" style="margin-top:8px;">
+          <button type="button" class="secondary" onclick="copyRecoveryKey()">キーをコピー</button>
+          <button type="button" class="secondary" onclick="regenerateKey()">キーを再生成</button>
+        </div>
+
+        <button class="btn-block ok" style="margin-top:12px;" onclick="exportEncryptedBackup()">暗号化バックアップを書き出し</button>
+
+        <label style="margin-top:14px;">復元するバックアップファイル（.enc.json）</label>
+        <input type="file" id="backupFile" accept=".json,application/json">
+        <label>復元時の復号キー</label>
+        <input type="text" id="importKeyInput" placeholder="例：k9X2-mP7q-vL4r">
+        <button class="btn-block" onclick="importEncryptedBackup()">バックアップから復元</button>
+        <div class="msg" id="backupMsg"></div>
+      </div>
+
+      <div class="card">
+        <h2>データ初期化</h2>
+        <button class="btn-block danger" onclick="resetAllData()">全演習データを削除</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('home', this)">ホーム</button>
+    <button class="tab-btn" onclick="switchTab('input', this)">入力</button>
+    <button class="tab-btn" onclick="switchTab('review', this)">復習TOP10</button>
+    <button class="tab-btn" onclick="switchTab('settings', this)">設定</button>
+  </nav>
+
+  <script>
+    const SUBJECTS = [
+      '英語R', '英語L', '数学IA', '数学IIBC', '国語', '情報I',
+      '地歴公民①', '地歴公民②', '理科①', '理科②', '理科基礎'
+    ];
+    const MAX_SESSIONS = 50;
+    const STORAGE_KEY = 'kyote_app_data_v1';
+    const MASTER_KEY = 'kyote_app_master_v1';
+
+    let appData = loadAppData();
+    let masterRows = loadMasterData();
+
+    function loadAppData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        recoveryKey: generateKey(),
+        target: null,
+        logs: {} // { [subject]: { [sessionNum]: { memo, qs: [{label, score, max}] } } }
+      };
+    }
+
+    function saveAppData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    }
+
+    function loadMasterData() {
+      try {
+        const raw = localStorage.getItem(MASTER_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return [];
+    }
+
+    function generateKey() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+      const arr = new Uint8Array(12);
+      crypto.getRandomValues(arr);
+      let s = '';
+      for (let i = 0; i < arr.length; i++) {
+        if (i > 0 && i % 4 === 0) s += '-';
+        s += chars[arr[i] % chars.length];
+      }
+      return s;
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('page-' + name).classList.add('active');
+      if (btn) btn.classList.add('active');
+      if (name === 'home') renderHome();
+      if (name === 'review') renderTop10();
+      if (name === 'settings') renderSettings();
+    }
+
+    // 初期化
+    function initSelectors() {
+      const sSel = document.getElementById('inSubject');
+      sSel.innerHTML = SUBJECTS.map(s => `<option value="${s}">${s}</option>`).join('');
+      const nSel = document.getElementById('inSession');
+      let opts = '';
+      for (let i = 1; i <= MAX_SESSIONS; i++) opts += `<option value="${i}">第${i}回</option>`;
+      nSel.innerHTML = opts;
+      loadSessionForm();
+      renderHome();
+      renderSettings();
+    }
+
+    function addQuestionRow(label, score = '', max = '') {
+      const container = document.getElementById('questionsContainer');
+      const idx = container.children.length + 1;
+      const div = document.createElement('div');
+      div.className = 'q-row';
+      div.innerHTML = `
+        <span>${label || '第' + idx + '問'}</span>
+        <input type="number" min="0" step="1" class="q-score" placeholder="得点" value="${score}">
+        <input type="number" min="1" step="1" class="q-max" placeholder="満点" value="${max}">
+      `;
+      container.appendChild(div);
+    }
+
+    function loadSessionForm() {
+      const subj = document.getElementById('inSubject').value;
+      const num = document.getElementById('inSession').value;
+      const rec = appData.logs[subj] && appData.logs[subj][num];
+      document.getElementById('inMemo').value = rec ? (rec.memo || '') : '';
+      const container = document.getElementById('questionsContainer');
+      container.innerHTML = '';
+      if (rec && rec.qs && rec.qs.length) {
+        rec.qs.forEach(q => addQuestionRow(q.label, q.score, q.max));
+      } else {
+        for (let i = 1; i <= 5; i++) addQuestionRow('第' + i + '問', '', '');
+      }
+      document.getElementById('inputMsg').textContent = '';
+    }
+
+    function saveSession() {
+      const subj = document.getElementById('inSubject').value;
+      const num = document.getElementById('inSession').value;
+      const memo = document.getElementById('inMemo').value.trim();
+      const rows = document.querySelectorAll('#questionsContainer .q-row');
+      const qs = [];
+      rows.forEach(r => {
+        const label = r.querySelector('span').textContent;
+        const sc = r.querySelector('.q-score').value;
+        const mx = r.querySelector('.q-max').value;
+        if (sc !== '' && mx !== '' && Number(mx) > 0) {
+          qs.push({ label, score: Number(sc), max: Number(mx) });
+        }
+      });
+      if (!qs.length) {
+        showMsg('inputMsg', '得点と満点を1問以上入力してください。', false);
+        return;
+      }
+      if (!appData.logs[subj]) appData.logs[subj] = {};
+      appData.logs[subj][num] = { memo, qs, updatedAt: Date.now() };
+      saveAppData();
+      showMsg('inputMsg', `${subj} 第${num}回を保存しました。`, true);
+    }
+
+    function clearSession() {
+      const subj = document.getElementById('inSubject').value;
+      const num = document.getElementById('inSession').value;
+      if (appData.logs[subj] && appData.logs[subj][num]) {
+        delete appData.logs[subj][num];
+        saveAppData();
+      }
+      loadSessionForm();
+      showMsg('inputMsg', `${subj} 第${num}回を消去しました。`, true);
+    }
+
+    function calcSubjectStats(subj) {
+      const map = appData.logs[subj] || {};
+      const keys = Object.keys(map).map(Number).sort((a, b) => a - b);
+      if (!keys.length) return { count: 0, avg: null, latest: null };
+      const pcts = keys.map(k => {
+        const qs = map[k].qs || [];
+        const sc = qs.reduce((a, q) => a + q.score, 0);
+        const mx = qs.reduce((a, q) => a + q.max, 0);
+        return mx > 0 ? (sc / mx) * 100 : null;
+      }).filter(v => v !== null);
+      if (!pcts.length) return { count: 0, avg: null, latest: null };
+      const avg = pcts.reduce((a, b) => a + b, 0) / pcts.length;
+      return { count: pcts.length, avg, latest: pcts[pcts.length - 1] };
+    }
+
+    function renderHome() {
+      const tbody = document.querySelector('#subjectSummaryTable tbody');
+      tbody.innerHTML = '';
+      const values = [];
+      let validCount = 0;
+      let sumAvg = 0;
+
+      SUBJECTS.forEach(s => {
+        const st = calcSubjectStats(s);
+        values.push(st.avg !== null ? st.avg : 0);
+        if (st.avg !== null) { sumAvg += st.avg; validCount++; }
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${s}</td>
+          <td>${st.count}回</td>
+          <td>${st.avg !== null ? st.avg.toFixed(1) + '%' : '--'}</td>
+          <td>${st.latest !== null ? st.latest.toFixed(1) + '%' : '--'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const overallAvg = validCount ? (sumAvg / validCount) : null;
+      document.getElementById('statAvgPct').textContent = overallAvg !== null ? overallAvg.toFixed(1) + '%' : '--%';
+
+      // 判定
+      let judge = '--';
+      let detail = validCount ? `${validCount}教科の入力データから集計中。` : '演習データを入力すると集計されます。';
+      const t = appData.target;
+      document.getElementById('headerTarget').textContent = t
+        ? `志望校：${t.univ} ${t.fac} ${t.dept}`
+        : '志望校：未設定（設定タブから選択）';
+
+      if (t && overallAvg !== null && t.max > 0) {
+        const est = (overallAvg / 100) * t.max;
+        if (t.a && est >= t.a) judge = 'A';
+        else if (t.b && est >= t.b) judge = 'B';
+        else if (t.c && est >= t.c) judge = 'C';
+        else if (t.d && est >= t.d) judge = 'D';
+        else judge = 'E';
+        detail = `換算目安 ${est.toFixed(0)} / ${t.max}点（A:${t.a || '-'} B:${t.b || '-'} C:${t.c || '-'} D:${t.d || '-'}）`;
+      }
+      document.getElementById('statJudge').textContent = judge;
+      document.getElementById('statDetail').textContent = detail;
+
+      drawRadar(SUBJECTS, values);
+    }
+
+    function drawRadar(labels, values) {
+      const canvas = document.getElementById('radarCanvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      const cx = w / 2, cy = h / 2 + 4;
+      const r = Math.min(w, h) * 0.34;
+      const n = labels.length;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // グリッド
+      [20, 40, 60, 80, 100].forEach(level => {
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+          const ang = -Math.PI / 2 + (2 * Math.PI * i) / n;
+          const lr = r * (level / 100);
+          const x = cx + Math.cos(ang) * lr;
+          const y = cy + Math.sin(ang) * lr;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = '#e5e7eb';
+        ctx.stroke();
+      });
+
+      // 軸＋ラベル
+      ctx.font = '11px sans-serif';
+      ctx.fillStyle = '#374151';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < n; i++) {
+        const ang = -Math.PI / 2 + (2 * Math.PI * i) / n;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r);
+        ctx.strokeStyle = '#e5e7eb';
+        ctx.stroke();
+
+        const lx = cx + Math.cos(ang) * (r + 24);
+        const ly = cy + Math.sin(ang) * (r + 18);
+        ctx.fillText(labels[i], lx, ly);
+      }
+
+      // データポリゴン
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const ang = -Math.PI / 2 + (2 * Math.PI * i) / n;
+        const vr = r * (Math.max(0, Math.min(100, values[i])) / 100);
+        const x = cx + Math.cos(ang) * vr;
+        const y = cy + Math.sin(ang) * vr;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(26, 115, 232, 0.25)';
+      ctx.fill();
+      ctx.strokeStyle = '#1a73e8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    function renderTop10() {
+      const bucket = {};
+      SUBJECTS.forEach(subj => {
+        const map = appData.logs[subj] || {};
+        Object.values(map).forEach(rec => {
+          (rec.qs || []).forEach(q => {
+            const key = `${subj}__${q.label}`;
+            if (!bucket[key]) bucket[key] = { subj, label: q.label, count: 0, pctSum: 0 };
+            bucket[key].count++;
+            bucket[key].pctSum += (q.score / q.max) * 100;
+          });
+        });
+      });
+
+      const list = Object.values(bucket)
+        .map(b => ({ ...b, avg: b.pctSum / b.count }))
+        .sort((a, b) => a.avg - b.avg)
+        .slice(0, 10);
+
+      const tbody = document.querySelector('#top10Table tbody');
+      tbody.innerHTML = '';
+      document.getElementById('top10Empty').style.display = list.length ? 'none' : 'block';
+      list.forEach((item, i) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><span class="badge">${i + 1}</span></td>
+          <td>${item.subj}</td>
+          <td>${item.label}</td>
+          <td>${item.count}回</td>
+          <td>${item.avg.toFixed(1)}%</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // 統合マスタCSV読み込み
+    function parseCSVLine(line) {
+      const res = [];
+      let cur = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (c === '"') {
+          if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQ = !inQ;
+        } else if (c === ',' && !inQ) {
+          res.push(cur); cur = '';
+        } else cur += c;
+      }
+      res.push(cur);
+      return res;
+    }
+
+    function importMasterCSV(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const lines = reader.result.split(/\r?\n/).filter(l => l.trim());
+        if (lines.length < 2) { showMsg('csvMsg', 'データが見つかりませんでした。', false); return; }
+        const header = parseCSVLine(lines[0]);
+        const idx = name => header.findIndex(h => h.includes(name));
+        const iUniv = idx('大学名');
+        const iFac = idx('学部');
+        const iDept = idx('学科');
+        const iSched = idx('日程');
+        const iA = idx('A基準') !== -1 ? idx('A基準') : idx('A');
+        const iB = idx('B基準') !== -1 ? idx('B基準') : idx('B');
+        const iC = idx('C基準') !== -1 ? idx('C基準') : idx('C');
+        const iD = idx('D基準') !== -1 ? idx('D基準') : idx('D');
+        const iMax = idx('共テ満点');
+
+        if (iUniv === -1) {
+          showMsg('csvMsg', '「大学名」列が見つかりません。統合マスタのCSVか確認してください。', false);
+          return;
+        }
+
+        const rows = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseCSVLine(lines[i]);
+          if (!cols[iUniv]) continue;
+          rows.push({
+            univ: cols[iUniv],
+            fac: iFac !== -1 ? (cols[iFac] || '') : '',
+            dept: (iDept !== -1 ? (cols[iDept] || '') : '') + (iSched !== -1 && cols[iSched] ? ` (${cols[iSched]})` : ''),
+            a: iA !== -1 ? Number(cols[iA]) || 0 : 0,
+            b: iB !== -1 ? Number(cols[iB]) || 0 : 0,
+            c: iC !== -1 ? Number(cols[iC]) || 0 : 0,
+            d: iD !== -1 ? Number(cols[iD]) || 0 : 0,
+            max: iMax !== -1 ? Number(cols[iMax]) || 1000 : 1000
+          });
+        }
+        masterRows = rows;
+        localStorage.setItem(MASTER_KEY, JSON.stringify(rows));
+        showMsg('csvMsg', `${rows.length}件の大学データを読み込みました！`, true);
+        renderSettings();
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function renderSettings() {
+      document.getElementById('recoveryKeyBox').textContent = appData.recoveryKey;
+      const uSel = document.getElementById('selUniv');
+      const univs = [...new Set(masterRows.map(r => r.univ))];
+      uSel.innerHTML = univs.length
+        ? univs.map(u => `<option value="${u}">${u}</option>`).join('')
+        : '<option value="">（先にCSVを読み込んでください）</option>';
+      if (appData.target && univs.includes(appData.target.univ)) uSel.value = appData.target.univ;
+      updateTargetSelects('univ');
+    }
+
+    function updateTargetSelects(level) {
+      const univ = document.getElementById('selUniv').value;
+      const fSel = document.getElementById('selFac');
+      const dSel = document.getElementById('selDept');
+      const facs = [...new Set(masterRows.filter(r => r.univ === univ).map(r => r.fac))];
+      if (level === 'univ') {
+        fSel.innerHTML = facs.map(f => `<option value="${f}">${f}</option>`).join('');
+        if (appData.target && appData.target.univ === univ && facs.includes(appData.target.fac)) {
+          fSel.value = appData.target.fac;
+        }
+      }
+      const fac = fSel.value;
+      const depts = masterRows.filter(r => r.univ === univ && r.fac === fac);
+      dSel.innerHTML = depts.map((d, idx) => `<option value="${idx}">${d.dept || '（区分なし）'}</option>`).join('');
+      if (depts.length) saveSelectedTarget();
+    }
+
+    function saveSelectedTarget() {
+      const univ = document.getElementById('selUniv').value;
+      const fac = document.getElementById('selFac').value;
+      const idx = Number(document.getElementById('selDept').value);
+      const list = masterRows.filter(r => r.univ === univ && r.fac === fac);
+      const chosen = list[idx];
+      if (!chosen) return;
+      appData.target = chosen;
+      saveAppData();
+      document.getElementById('targetLineInfo').textContent =
+        `共テ満点:${chosen.max} / A:${chosen.a || '-'} B:${chosen.b || '-'} C:${chosen.c || '-'} D:${chosen.d || '-'}`;
+    }
+
+    function copyRecoveryKey() {
+      navigator.clipboard.writeText(appData.recoveryKey).then(() => {
+        showMsg('backupMsg', '復号キーをコピーしました。', true);
+      });
+    }
+
+    function regenerateKey() {
+      if (!confirm('復号キーを変更すると、古いキーで作ったバックアップは古いキーでのみ復元できます。変更しますか？')) return;
+      appData.recoveryKey = generateKey();
+      saveAppData();
+      document.getElementById('recoveryKeyBox').textContent = appData.recoveryKey;
+    }
+
+    // AES-GCM 暗号化・復号（HTTPS / localhost 必須）
+    async function deriveKey(passphrase, salt) {
+      const enc = new TextEncoder();
+      const keyMat = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+        keyMat,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    function bufToB64(buf) {
+      return btoa(String.fromCharCode(...new Uint8Array(buf)));
+    }
+    function b64ToBuf(b64) {
+      return Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    }
+
+    async function exportEncryptedBackup() {
+      try {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const key = await deriveKey(appData.recoveryKey, salt);
+        const plain = new TextEncoder().encode(JSON.stringify(appData));
+        const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
+        const payload = { v: 1, salt: bufToB64(salt), iv: bufToB64(iv), data: bufToB64(cipher) };
+        const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `kyote_backup_${new Date().toISOString().slice(0, 10)}.enc.json`;
+        a.click();
+        showMsg('backupMsg', '暗号化バックアップを保存しました。復号キーも忘れず控えてください。', true);
+      } catch (e) {
+        showMsg('backupMsg', '暗号化に失敗しました（https環境で開いているか確認してください）: ' + e.message, false);
+      }
+    }
+
+    async function importEncryptedBackup() {
+      const file = document.getElementById('backupFile').files[0];
+      const pass = document.getElementById('importKeyInput').value.trim();
+      if (!file || !pass) {
+        showMsg('backupMsg', 'バックアップファイルと復号キーの両方を入力してください。', false);
+        return;
+      }
+      try {
+        const text = await file.text();
+        const payload = JSON.parse(text);
+        const key = await deriveKey(pass, b64ToBuf(payload.salt));
+        const plainBuf = await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv: b64ToBuf(payload.iv) },
+          key,
+          b64ToBuf(payload.data)
+        );
+        appData = JSON.parse(new TextDecoder().decode(plainBuf));
+        saveAppData();
+        renderHome();
+        renderSettings();
+        showMsg('backupMsg', 'バックアップからデータを復元しました！', true);
+      } catch (e) {
+        showMsg('backupMsg', '復元に失敗しました。復号キーまたはファイルが正しいか確認してください。', false);
+      }
+    }
+
+    function resetAllData() {
+      if (!confirm('端末内の演習データをすべて削除しますか？')) return;
+      appData.logs = {};
+      saveAppData();
+      renderHome();
+      showMsg('backupMsg', '全演習データを削除しました。', true);
+    }
+
+    function showMsg(id, text, ok) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = 'msg ' + (ok ? 'ok' : 'err');
+    }
+
+    initSelectors();
+  </script>
+</body>
+</html>
