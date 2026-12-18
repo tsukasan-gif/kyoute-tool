@@ -226,14 +226,18 @@
     <!-- 設定 -->
     <section id="page-settings" class="page">
       <div class="card">
-        <h2>1. 統合マスタ（CSV）の読み込み</h2>
-        <p class="muted">スプレッドシートの「統合マスタ」を「ファイル ＞ ダウンロード ＞ .csv」で保存して読み込めます。</p>
-        <input type="file" id="csvFile" accept=".csv,text/csv" onchange="importMasterCSV(event)">
-        <div class="msg" id="csvMsg"></div>
-      </div>
-
-      <div class="card">
-        <h2>2. 志望校の設定</h2>
+        <h2>1. 志望校の設定</h2>
+        <div class="muted" id="masterStatus" style="margin-bottom:6px;"></div>
+        <div class="grid2">
+          <div>
+            <label>学校区分</label>
+            <select id="selType" onchange="updateTargetSelects('type')"></select>
+          </div>
+          <div>
+            <label>都道府県</label>
+            <select id="selPref" onchange="updateTargetSelects('pref')"></select>
+          </div>
+        </div>
         <label>大学名</label>
         <select id="selUniv" onchange="updateTargetSelects('univ')"></select>
         <label>学部</label>
@@ -244,7 +248,7 @@
       </div>
 
       <div class="card">
-        <h2>3. 暗号化バックアップ＆復元（AES-GCM）</h2>
+        <h2>2. 暗号化バックアップ＆復元（AES-GCM）</h2>
         <p class="muted">PC⇄スマホ移行用。端末内で暗号化されるため、第三者に点数は読めません。復号キーは必ず控えてください。</p>
         <label>復号キー（自動生成／変更可）</label>
         <div class="key-box" id="recoveryKeyBox"></div>
@@ -264,6 +268,13 @@
       </div>
 
       <div class="card">
+        <h2>3. 統合マスタ（CSV）の上書き読み込み（任意）</h2>
+        <p class="muted">通常は同梱の masterData.js が自動で読み込まれます。新しいCSVを手動で差し替えたい場合だけ使ってください。</p>
+        <input type="file" id="csvFile" accept=".csv,text/csv" onchange="importMasterCSV(event)">
+        <div class="msg" id="csvMsg"></div>
+      </div>
+
+      <div class="card">
         <h2>データ初期化</h2>
         <button class="btn-block danger" onclick="resetAllData()">全演習データを削除</button>
       </div>
@@ -277,6 +288,8 @@
     <button class="tab-btn" onclick="switchTab('settings', this)">設定</button>
   </nav>
 
+  <!-- 統合マスタ同梱データ（同じフォルダの masterData.js を自動読み込み） -->
+  <script src="masterData.js"></script>
   <script>
     const SUBJECTS = [
       '英語R', '英語L', '数学IA', '数学IIBC', '国語', '情報I',
@@ -288,6 +301,7 @@
 
     let appData = loadAppData();
     let masterRows = loadMasterData();
+    let masterSource = 'none';
 
     function loadAppData() {
       try {
@@ -297,7 +311,7 @@
       return {
         recoveryKey: generateKey(),
         target: null,
-        logs: {} // { [subject]: { [sessionNum]: { memo, qs: [{label, score, max}] } } }
+        logs: {}
       };
     }
 
@@ -305,11 +319,46 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
     }
 
+    function normalizeMasterArray(arr) {
+      return arr.map(r => {
+        if (Array.isArray(r)) {
+          // [0:区分, 1:都道府県, 2:大学名, 3:学部, 4:学科・専攻・区分, 5:日程, 6:A, 7:B, 8:C, 9:D, 10:共テ満点]
+          const deptStr = (r[4] || '') + (r[5] ? ` (${r[5]})` : '');
+          return {
+            type: r[0] || '',
+            pref: r[1] || '',
+            univ: r[2] || '',
+            fac: r[3] || '',
+            dept: deptStr.trim() || '（区分なし）',
+            a: Number(r[6]) || 0,
+            b: Number(r[7]) || 0,
+            c: Number(r[8]) || 0,
+            d: Number(r[9]) || 0,
+            max: Number(r[10]) || 1000
+          };
+        }
+        return r;
+      }).filter(r => r && r.univ);
+    }
+
     function loadMasterData() {
+      // 1. 手動上書きCSVがlocalStorageにあればそれを優先
       try {
         const raw = localStorage.getItem(MASTER_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.length) {
+            masterSource = 'custom';
+            return normalizeMasterArray(parsed);
+          }
+        }
       } catch (e) {}
+      // 2. 同梱の masterData.js（window.MASTER_DATA）を使用
+      if (Array.isArray(window.MASTER_DATA) && window.MASTER_DATA.length) {
+        masterSource = 'builtin';
+        return normalizeMasterArray(window.MASTER_DATA);
+      }
+      masterSource = 'none';
       return [];
     }
 
@@ -335,7 +384,6 @@
       if (name === 'settings') renderSettings();
     }
 
-    // 初期化
     function initSelectors() {
       const sSel = document.getElementById('inSubject');
       sSel.innerHTML = SUBJECTS.map(s => `<option value="${s}">${s}</option>`).join('');
@@ -450,7 +498,6 @@
       const overallAvg = validCount ? (sumAvg / validCount) : null;
       document.getElementById('statAvgPct').textContent = overallAvg !== null ? overallAvg.toFixed(1) + '%' : '--%';
 
-      // 判定
       let judge = '--';
       let detail = validCount ? `${validCount}教科の入力データから集計中。` : '演習データを入力すると集計されます。';
       const t = appData.target;
@@ -483,7 +530,6 @@
 
       ctx.clearRect(0, 0, w, h);
 
-      // グリッド
       [20, 40, 60, 80, 100].forEach(level => {
         ctx.beginPath();
         for (let i = 0; i < n; i++) {
@@ -499,7 +545,6 @@
         ctx.stroke();
       });
 
-      // 軸＋ラベル
       ctx.font = '11px sans-serif';
       ctx.fillStyle = '#374151';
       ctx.textAlign = 'center';
@@ -517,7 +562,6 @@
         ctx.fillText(labels[i], lx, ly);
       }
 
-      // データポリゴン
       ctx.beginPath();
       for (let i = 0; i < n; i++) {
         const ang = -Math.PI / 2 + (2 * Math.PI * i) / n;
@@ -570,7 +614,7 @@
       });
     }
 
-    // 統合マスタCSV読み込み
+    // 統合マスタCSV手動読み込み（任意）
     function parseCSVLine(line) {
       const res = [];
       let cur = '', inQ = false;
@@ -596,6 +640,8 @@
         if (lines.length < 2) { showMsg('csvMsg', 'データが見つかりませんでした。', false); return; }
         const header = parseCSVLine(lines[0]);
         const idx = name => header.findIndex(h => h.includes(name));
+        const iType = idx('学校区分');
+        const iPref = idx('都道府県');
         const iUniv = idx('大学名');
         const iFac = idx('学部');
         const iDept = idx('学科');
@@ -615,20 +661,28 @@
         for (let i = 1; i < lines.length; i++) {
           const cols = parseCSVLine(lines[i]);
           if (!cols[iUniv]) continue;
-          rows.push({
-            univ: cols[iUniv],
-            fac: iFac !== -1 ? (cols[iFac] || '') : '',
-            dept: (iDept !== -1 ? (cols[iDept] || '') : '') + (iSched !== -1 && cols[iSched] ? ` (${cols[iSched]})` : ''),
-            a: iA !== -1 ? Number(cols[iA]) || 0 : 0,
-            b: iB !== -1 ? Number(cols[iB]) || 0 : 0,
-            c: iC !== -1 ? Number(cols[iC]) || 0 : 0,
-            d: iD !== -1 ? Number(cols[iD]) || 0 : 0,
-            max: iMax !== -1 ? Number(cols[iMax]) || 1000 : 1000
-          });
+          rows.push([
+            iType !== -1 ? (cols[iType] || '') : '',
+            iPref !== -1 ? (cols[iPref] || '') : '',
+            cols[iUniv],
+            iFac !== -1 ? (cols[iFac] || '') : '',
+            iDept !== -1 ? (cols[iDept] || '') : '',
+            iSched !== -1 ? (cols[iSched] || '') : '',
+            iA !== -1 ? Number(cols[iA]) || 0 : 0,
+            iB !== -1 ? Number(cols[iB]) || 0 : 0,
+            iC !== -1 ? Number(cols[iC]) || 0 : 0,
+            iD !== -1 ? Number(cols[iD]) || 0 : 0,
+            iMax !== -1 ? Number(cols[iMax]) || 1000 : 1000
+          ]);
         }
-        masterRows = rows;
-        localStorage.setItem(MASTER_KEY, JSON.stringify(rows));
-        showMsg('csvMsg', `${rows.length}件の大学データを読み込みました！`, true);
+        try {
+          localStorage.setItem(MASTER_KEY, JSON.stringify(rows));
+        } catch (err) {
+          // 容量超過してもメモリ上では使える
+        }
+        masterRows = normalizeMasterArray(rows);
+        masterSource = 'custom';
+        showMsg('csvMsg', `${masterRows.length}件の大学データを読み込みました！`, true);
         renderSettings();
       };
       reader.readAsText(file, 'utf-8');
@@ -636,38 +690,89 @@
 
     function renderSettings() {
       document.getElementById('recoveryKeyBox').textContent = appData.recoveryKey;
-      const uSel = document.getElementById('selUniv');
-      const univs = [...new Set(masterRows.map(r => r.univ))];
-      uSel.innerHTML = univs.length
-        ? univs.map(u => `<option value="${u}">${u}</option>`).join('')
-        : '<option value="">（先にCSVを読み込んでください）</option>';
-      if (appData.target && univs.includes(appData.target.univ)) uSel.value = appData.target.univ;
-      updateTargetSelects('univ');
+      const st = document.getElementById('masterStatus');
+      if (masterSource === 'builtin') {
+        st.textContent = `同梱マスタ読み込み済み（${masterRows.length.toLocaleString()}件）`;
+      } else if (masterSource === 'custom') {
+        st.textContent = `手動CSV読み込み済み（${masterRows.length.toLocaleString()}件）`;
+      } else {
+        st.textContent = 'マスタデータ未読み込み（masterData.js が同じフォルダにあるか確認してください）';
+      }
+
+      const tSel = document.getElementById('selType');
+      const types = ['すべて', ...new Set(masterRows.map(r => r.type).filter(Boolean))];
+      tSel.innerHTML = types.map(t => `<option value="${t}">${t}</option>`).join('');
+      if (appData.target && appData.target.type && types.includes(appData.target.type)) {
+        tSel.value = appData.target.type;
+      }
+      updateTargetSelects('type', true);
     }
 
-    function updateTargetSelects(level) {
-      const univ = document.getElementById('selUniv').value;
+    function updateTargetSelects(level, isInit = false) {
+      const typeVal = document.getElementById('selType').value;
+      const byType = typeVal === 'すべて' ? masterRows : masterRows.filter(r => r.type === typeVal);
+
+      const pSel = document.getElementById('selPref');
+      if (level === 'type') {
+        const prefs = ['すべて', ...new Set(byType.map(r => r.pref).filter(Boolean))];
+        pSel.innerHTML = prefs.map(p => `<option value="${p}">${p}</option>`).join('');
+        if (isInit && appData.target && appData.target.pref && prefs.includes(appData.target.pref)) {
+          pSel.value = appData.target.pref;
+        }
+      }
+      const prefVal = pSel.value;
+      const byPref = prefVal === 'すべて' ? byType : byType.filter(r => r.pref === prefVal);
+
+      const uSel = document.getElementById('selUniv');
+      if (level === 'type' || level === 'pref') {
+        const univs = [...new Set(byPref.map(r => r.univ))];
+        uSel.innerHTML = univs.length
+          ? univs.map(u => `<option value="${u}">${u}</option>`).join('')
+          : '<option value="">（該当なし）</option>';
+        if (isInit && appData.target && univs.includes(appData.target.univ)) {
+          uSel.value = appData.target.univ;
+        }
+      }
+      const univVal = uSel.value;
+      const byUniv = byPref.filter(r => r.univ === univVal);
+
       const fSel = document.getElementById('selFac');
-      const dSel = document.getElementById('selDept');
-      const facs = [...new Set(masterRows.filter(r => r.univ === univ).map(r => r.fac))];
-      if (level === 'univ') {
-        fSel.innerHTML = facs.map(f => `<option value="${f}">${f}</option>`).join('');
-        if (appData.target && appData.target.univ === univ && facs.includes(appData.target.fac)) {
+      if (level === 'type' || level === 'pref' || level === 'univ') {
+        const facs = [...new Set(byUniv.map(r => r.fac))];
+        fSel.innerHTML = facs.map(f => `<option value="${f}">${f || '（学部なし）'}</option>`).join('');
+        if (isInit && appData.target && appData.target.univ === univVal && facs.includes(appData.target.fac)) {
           fSel.value = appData.target.fac;
         }
       }
-      const fac = fSel.value;
-      const depts = masterRows.filter(r => r.univ === univ && r.fac === fac);
-      dSel.innerHTML = depts.map((d, idx) => `<option value="${idx}">${d.dept || '（区分なし）'}</option>`).join('');
-      if (depts.length) saveSelectedTarget();
+      const facVal = fSel.value;
+      const depts = byUniv.filter(r => r.fac === facVal);
+
+      const dSel = document.getElementById('selDept');
+      dSel.innerHTML = depts.map((d, idx) => `<option value="${idx}">${d.dept}</option>`).join('');
+      if (isInit && appData.target && appData.target.univ === univVal && appData.target.fac === facVal) {
+        const matchIdx = depts.findIndex(d => d.dept === appData.target.dept);
+        if (matchIdx >= 0) dSel.value = String(matchIdx);
+      }
+
+      if (depts.length) saveSelectedTarget(depts);
     }
 
-    function saveSelectedTarget() {
-      const univ = document.getElementById('selUniv').value;
-      const fac = document.getElementById('selFac').value;
+    function saveSelectedTarget(preFiltered) {
+      let depts = preFiltered;
+      if (!depts) {
+        const typeVal = document.getElementById('selType').value;
+        const prefVal = document.getElementById('selPref').value;
+        const univVal = document.getElementById('selUniv').value;
+        const facVal = document.getElementById('selFac').value;
+        depts = masterRows.filter(r =>
+          (typeVal === 'すべて' || r.type === typeVal) &&
+          (prefVal === 'すべて' || r.pref === prefVal) &&
+          r.univ === univVal &&
+          r.fac === facVal
+        );
+      }
       const idx = Number(document.getElementById('selDept').value);
-      const list = masterRows.filter(r => r.univ === univ && r.fac === fac);
-      const chosen = list[idx];
+      const chosen = depts[idx];
       if (!chosen) return;
       appData.target = chosen;
       saveAppData();
@@ -688,7 +793,6 @@
       document.getElementById('recoveryKeyBox').textContent = appData.recoveryKey;
     }
 
-    // AES-GCM 暗号化・復号（HTTPS / localhost 必須）
     async function deriveKey(passphrase, salt) {
       const enc = new TextEncoder();
       const keyMat = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
