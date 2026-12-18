@@ -316,9 +316,9 @@
     const STORAGE_KEY = 'kyote_app_data_v1';
     const MASTER_KEY = 'kyote_app_master_v1';
 
+    let masterSource = 'none';
     let appData = loadAppData();
     let masterRows = loadMasterData();
-    let masterSource = 'none';
 
     function loadAppData() {
       try {
