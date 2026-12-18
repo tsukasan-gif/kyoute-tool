@@ -54,6 +54,20 @@
     }
     .stat .label { font-size: 11px; color: var(--muted); }
     .stat .val { font-size: 20px; font-weight: 700; margin-top: 2px; }
+    .stat .val.hidden-val { font-size: 15px; color: var(--muted); padding-top: 5px; }
+    .stat-label-row { display: flex; justify-content: center; align-items: center; gap: 6px; }
+    .mini-btn {
+      background: #e5e7eb;
+      color: var(--text);
+      border: none;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.4;
+      cursor: pointer;
+    }
+    .mini-btn:hover { background: #d1d5db; }
     label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
     select, input[type="number"], input[type="text"], textarea {
       width: 100%;
@@ -155,7 +169,10 @@
             <div class="val" id="statAvgPct">--%</div>
           </div>
           <div class="stat">
-            <div class="label">志望校判定</div>
+            <div class="label stat-label-row">
+              <span>志望校判定</span>
+              <button type="button" id="toggleJudgeBtn" class="mini-btn" onclick="toggleJudgeVisibility()" aria-pressed="false" aria-label="志望校判定の表示・非表示を切り替え">隠す</button>
+            </div>
             <div class="val" id="statJudge">--</div>
           </div>
         </div>
@@ -306,11 +323,16 @@
     function loadAppData() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (typeof parsed.showJudge !== 'boolean') parsed.showJudge = true;
+          return parsed;
+        }
       } catch (e) {}
       return {
         recoveryKey: generateKey(),
         target: null,
+        showJudge: true,
         logs: {}
       };
     }
@@ -498,6 +520,14 @@
       const overallAvg = validCount ? (sumAvg / validCount) : null;
       document.getElementById('statAvgPct').textContent = overallAvg !== null ? overallAvg.toFixed(1) + '%' : '--%';
 
+      const showJudge = appData.showJudge !== false;
+      const judgeEl = document.getElementById('statJudge');
+      const toggleBtn = document.getElementById('toggleJudgeBtn');
+      if (toggleBtn) {
+        toggleBtn.textContent = showJudge ? '隠す' : '表示';
+        toggleBtn.setAttribute('aria-pressed', showJudge ? 'false' : 'true');
+      }
+
       let judge = '--';
       let detail = validCount ? `${validCount}教科の入力データから集計中。` : '演習データを入力すると集計されます。';
       const t = appData.target;
@@ -505,16 +535,25 @@
         ? `志望校：${t.univ} ${t.fac} ${t.dept}`
         : '志望校：未設定（設定タブから選択）';
 
-      if (t && overallAvg !== null && t.max > 0) {
-        const est = (overallAvg / 100) * t.max;
-        if (t.a && est >= t.a) judge = 'A';
-        else if (t.b && est >= t.b) judge = 'B';
-        else if (t.c && est >= t.c) judge = 'C';
-        else if (t.d && est >= t.d) judge = 'D';
-        else judge = 'E';
-        detail = `換算目安 ${est.toFixed(0)} / ${t.max}点（A:${t.a || '-'} B:${t.b || '-'} C:${t.c || '-'} D:${t.d || '-'}）`;
+      if (!showJudge) {
+        judge = '非表示';
+        judgeEl.classList.add('hidden-val');
+        detail = validCount
+          ? '判定は非表示中です（「表示」ボタンで再表示）。'
+          : '判定は非表示に設定中です（「表示」ボタンで再表示）。';
+      } else {
+        judgeEl.classList.remove('hidden-val');
+        if (t && overallAvg !== null && t.max > 0) {
+          const est = (overallAvg / 100) * t.max;
+          if (t.a && est >= t.a) judge = 'A';
+          else if (t.b && est >= t.b) judge = 'B';
+          else if (t.c && est >= t.c) judge = 'C';
+          else if (t.d && est >= t.d) judge = 'D';
+          else judge = 'E';
+          detail = `換算目安 ${est.toFixed(0)} / ${t.max}点（A:${t.a || '-'} B:${t.b || '-'} C:${t.c || '-'} D:${t.d || '-'}）`;
+        }
       }
-      document.getElementById('statJudge').textContent = judge;
+      judgeEl.textContent = judge;
       document.getElementById('statDetail').textContent = detail;
 
       drawRadar(SUBJECTS, values);
@@ -848,6 +887,7 @@
           b64ToBuf(payload.data)
         );
         appData = JSON.parse(new TextDecoder().decode(plainBuf));
+        if (typeof appData.showJudge !== 'boolean') appData.showJudge = true;
         saveAppData();
         renderHome();
         renderSettings();
@@ -855,6 +895,12 @@
       } catch (e) {
         showMsg('backupMsg', '復元に失敗しました。復号キーまたはファイルが正しいか確認してください。', false);
       }
+    }
+
+    function toggleJudgeVisibility() {
+      appData.showJudge = appData.showJudge === false ? true : false;
+      saveAppData();
+      renderHome();
     }
 
     function resetAllData() {
